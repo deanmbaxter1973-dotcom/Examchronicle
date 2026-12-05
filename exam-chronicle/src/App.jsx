@@ -8589,9 +8589,9 @@ export default function App() {
       <InstallBanner />
       <MobileBottomNav active={active} setActive={setActive} subject={subject} dueToday={dueToday} />
       <div className="sm:hidden" style={{ height:"calc(64px + env(safe-area-inset-bottom,0px))" }} />{/* spacer for bottom nav */}
-    </div>
         </>
       }
+    </div>
     </ThemeCtx.Provider>
     </ErrorBoundary>
   );
@@ -13062,9 +13062,8 @@ Return ONLY a JSON array, no prose: [{"qNumber":"<as given>","found":true|false,
 
       <UpdateNote topic={topic} years={years} />
       {editing && <EntryModal topic={topic} years={years} entry={editing} onClose={() => setEditing(null)} onSave={(e) => { onSave(e); setEditing(null); }} />}
-      </>
-    }
     </div>
+    </>
   );
 }
 
@@ -13441,163 +13440,6 @@ Generate 3-4 points. Make evidence highly specific — exact dates, names, figur
     </div>
   );
 }
-
-
-function MockExamPanel({ board, level, subject, data }) {
-  const topics = TOPICS.filter(t => t.board===board && t.level===level && t.subject===subject);
-  const [phase, setPhase] = React.useState("setup"); // setup | exam | done
-  const [selectedTopics, setSelectedTopics] = React.useState([]);
-  const [duration, setDuration] = React.useState(80); // minutes
-  const [timeLeft, setTimeLeft] = React.useState(0);
-  const [questions, setQuestions] = React.useState([]);
-  const [answers, setAnswers] = React.useState({});
-  const [qIdx, setQIdx] = React.useState(0);
-  const timerRef = React.useRef(null);
-
-  function buildPaper() {
-    const pool = [];
-    selectedTopics.forEach(tid => {
-      (data[tid]||[]).filter(e=>e.source!=="scaffold").forEach(e => pool.push(e));
-    });
-    const shuffled = pool.sort(() => Math.random()-0.5);
-    // Select questions to fill ~duration (assume 1 mark = 1 minute roughly)
-    let total = 0; const qs = [];
-    for (const q of shuffled) {
-      if (total + (q.marks||4) > duration * 1.2) continue;
-      qs.push(q); total += q.marks||4;
-      if (total >= duration * 0.85) break;
-    }
-    return qs.sort((a,b) => (a.qNumber||"").localeCompare(b.qNumber||""));
-  }
-
-  function startExam() {
-    const qs = buildPaper();
-    if (!qs.length) { alert("No questions found for selected topics."); return; }
-    setQuestions(qs); setAnswers({}); setQIdx(0);
-    setTimeLeft(duration * 60); setPhase("exam");
-    timerRef.current = setInterval(() => {
-      setTimeLeft(t => { if(t<=1){clearInterval(timerRef.current);setPhase("done");return 0;} return t-1;});
-    }, 1000);
-  }
-
-  React.useEffect(() => () => clearInterval(timerRef.current), []);
-
-  const mm = String(Math.floor(timeLeft/60)).padStart(2,"0");
-  const ss = String(timeLeft%60).padStart(2,"0");
-  const urgency = timeLeft < 300 ? "#DC2626" : timeLeft < 600 ? "#D97706" : "#059669";
-  const totalMarks = questions.reduce((s,q)=>s+(q.marks||0),0);
-  const done = Object.keys(answers).length;
-
-  if (phase === "setup") return (
-    <div className="max-w-xl mx-auto px-3 sm:px-0 py-4 space-y-4">
-      <SectionTitle n="01" title="Mock Exam" note="Select topics and duration to generate a timed practice paper." />
-      <div>
-        <p className="text-[10px] font-mono font-bold tracking-widest mb-2" style={{ color:c.mute }}>SELECT TOPICS</p>
-        <div className="flex flex-wrap gap-2">
-          {topics.map(t => {
-            const on = selectedTopics.includes(t.id);
-            const Icon = t.icon;
-            return (
-              <button key={t.id} onClick={() => setSelectedTopics(s => on ? s.filter(x=>x!==t.id) : [...s,t.id])}
-                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold"
-                style={{ background: on ? c.oxblood : c.surface, color: on ? "#fff" : c.inkSoft,
-                  border:`1px solid ${on ? c.oxblood : c.line}`, boxShadow: on ? "0 2px 8px rgba(201,168,76,0.3)" : "none" }}>
-                <Icon size={12}/>{t.short}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      <div>
-        <p className="text-[10px] font-mono font-bold tracking-widest mb-2" style={{ color:c.mute }}>DURATION</p>
-        <div className="flex gap-2 flex-wrap">
-          {[[45,"45 min"],[80,"1h 20m"],[105,"1h 45m"],[120,"2h"]].map(([mins,label])=>(
-            <button key={mins} onClick={()=>setDuration(mins)}
-              className="rounded-xl px-4 py-2 text-sm font-semibold"
-              style={{ background: duration===mins ? c.oxblood:"#fff", color: duration===mins?"#fff":c.inkSoft,
-                border:`1px solid ${duration===mins?c.oxblood:c.line}` }}>{label}</button>
-          ))}
-        </div>
-      </div>
-      <button onClick={startExam} disabled={!selectedTopics.length}
-        className="w-full rounded-2xl py-3.5 text-sm font-bold text-white disabled:opacity-40"
-        style={{ background:"linear-gradient(135deg,#0D1B2E,#C9A84C)" }}>
-        🎓  Start {duration}-minute mock exam
-      </button>
-    </div>
-  );
-
-  if (phase === "done") {
-    const answered = Object.keys(answers).length;
-    return (
-      <div className="max-w-xl mx-auto px-3 sm:px-0 py-4 space-y-4 text-center">
-        <p className="text-5xl">🎓</p>
-        <h2 className="text-xl font-bold" style={{ color:c.ink }}>Time&apos;s up!</h2>
-        <p style={{ color:c.mute }}>{answered} of {questions.length} questions attempted · {totalMarks} marks available</p>
-        <button onClick={()=>{setPhase("setup");setSelectedTopics([]);}}
-          className="rounded-2xl px-8 py-3 font-bold text-white" style={{ background:c.oxblood }}>
-          New mock
-        </button>
-      </div>
-    );
-  }
-
-  const q = questions[qIdx];
-  return (
-    <div className="max-w-xl mx-auto px-3 sm:px-0 py-4 space-y-3">
-      {/* Timer bar */}
-      <div className="sticky top-0 z-10 rounded-2xl p-3 flex items-center gap-3"
-        style={{ background:c.night, boxShadow:"0 4px 16px rgba(13,27,46,0.3)" }}>
-        <div className="flex-1">
-          <div className="rounded-full h-2" style={{ background:"rgba(255,255,255,0.15)" }}>
-            <div className="rounded-full h-2 transition-all" style={{ width:`${(timeLeft/(duration*60))*100}%`, background:urgency }} />
-          </div>
-        </div>
-        <span className="font-mono font-bold text-sm" style={{ color:urgency, minWidth:52 }}>{mm}:{ss}</span>
-        <button onClick={()=>{clearInterval(timerRef.current);setPhase("done");}}
-          className="text-xs px-3 py-1.5 rounded-lg font-semibold" style={{ background:"rgba(255,255,255,0.1)", color:"#fff" }}>
-          End
-        </button>
-      </div>
-      {/* Question nav */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {questions.map((_,i)=>(
-          <button key={i} onClick={()=>setQIdx(i)}
-            className="rounded-lg text-[11px] font-bold shrink-0 w-8 h-8"
-            style={{ background: i===qIdx ? c.oxblood : answers[questions[i]?.id] ? c.tealSoft : c.surface,
-              color: i===qIdx ? "#fff" : answers[questions[i]?.id] ? c.teal : c.mute,
-              border:`1px solid ${i===qIdx ? c.oxblood : c.line}` }}>
-            {i+1}
-          </button>
-        ))}
-      </div>
-      {/* Current question */}
-      {q && (
-        <div className="rounded-2xl p-4 space-y-3" style={{ background:c.surface, border:`1px solid ${c.line}` }}>
-          <div className="flex items-center justify-between">
-            <span className="font-mono font-bold text-xs" style={{ color:c.oxblood }}>Q{q.qNumber} [{q.marks}m]</span>
-            <span className="text-[11px]" style={{ color:c.mute }}>{qIdx+1}/{questions.length}</span>
-          </div>
-          <p className="text-sm font-semibold" style={{ color:c.ink }}>{q.summary}</p>
-          <textarea value={answers[q.id]||""} onChange={e=>setAnswers(a=>({...a,[q.id]:e.target.value}))}
-            placeholder="Write your answer here…" rows={6}
-            className="w-full rounded-xl px-3 py-2.5 text-sm resize-none"
-            style={{ border:`1px solid ${c.line}`, color:c.ink, background:"#fff" }} />
-        </div>
-      )}
-      <div className="flex gap-2">
-        <button onClick={()=>setQIdx(i=>Math.max(0,i-1))} disabled={qIdx===0}
-          className="rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-30"
-          style={{ background:c.lineSoft, color:c.inkSoft, border:`1px solid ${c.line}` }}>← Prev</button>
-        <button onClick={()=>qIdx<questions.length-1?setQIdx(i=>i+1):(clearInterval(timerRef.current),setPhase("done"))}
-          className="flex-1 rounded-xl py-2.5 text-sm font-bold text-white" style={{ background:c.oxblood }}>
-          {qIdx<questions.length-1?"Next →":"Finish exam"}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 
 function CalendarPanel({ board, level, subject, data }) {
   const today = new Date();
